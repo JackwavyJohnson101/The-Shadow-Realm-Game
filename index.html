@@ -56,6 +56,7 @@ button.btn-back{background:linear-gradient(180deg,#2a1647 0%,#140826 100%);borde
 <button id="pbtn">Pause</button>
 <button id="jbtn" style="position:fixed;display:none;z-index:1;right:12px;top:calc(72px + env(safe-area-inset-top,0px))"></button>
 <button id="mbtn" style="position:fixed;display:none;z-index:1;right:12px;top:calc(132px + env(safe-area-inset-top,0px))"></button>
+<button id="sbtn" style="position:fixed;display:none;z-index:1;right:12px;top:calc(192px + env(safe-area-inset-top,0px))"></button>
 <div id="mobile-arrows" aria-hidden="true">
   <button id="mleft" class="marrow" aria-label="Steer left">&#9664;</button>
   <button id="mright" class="marrow" aria-label="Steer right">&#9654;</button>
@@ -70,6 +71,17 @@ button.btn-back{background:linear-gradient(180deg,#2a1647 0%,#140826 100%);borde
 <p id="shop-coins" style="margin:0;color:#ffd23f"></p>
 <div id="shop-grid"></div>
 <button id="shback">Back</button></div>
+<div class="screen" id="howto"><h1>How to play</h1>
+<div style="width:min(92vw,560px);max-height:58vh;overflow-y:auto;text-align:left;font-size:17px;line-height:1.45;background:rgba(18,8,36,.85);border:2px solid #36e2ee;border-radius:14px;padding:14px 18px;box-sizing:border-box">
+  <p style="margin:6px 0;color:#ffd23f">Controls &amp; Moving</p>
+  <p style="margin:0 0 10px">Steer left/right with <b>Arrow Keys</b>, <b>A / D</b>, or tap/hold the left and right sides of the screen (or enable on-screen arrows in Settings).</p>
+  <p style="margin:6px 0;color:#ffd23f">Hazards</p>
+  <p style="margin:0 0 10px">Avoid walls, moving sweepers, gaps, and falling off the track edge. Hit green boost pads for speed and yellow ramps to jump gaps. In the Final Boss fight, dodge fireballs and Phase 2 lasers, and catch the green orb to damage the boss.</p>
+  <p style="margin:6px 0;color:#ffd23f">Power-ups (Endless Mode Only)</p>
+  <p style="margin:0 0 6px">Power-ups are disabled in Story Mode. In Endless runs, each power-up can be used <b>only once per run</b> and must be activated manually:</p>
+  <p style="margin:0">• <b>Shield (S):</b> Click the Shield button or press <b>S</b> when you want it active. Saves you from one crash.<br>• <b>Jetpack (J):</b> 4 seconds of flight over hazards.<br>• <b>Magnet (M):</b> Pulls in nearby coins for 30 seconds.</p>
+</div>
+<button id="htback">Back</button></div>
 <div class="screen" id="pause"><h1>Paused</h1>
 <button id="resume">Resume</button>
 <button id="mus"></button><button id="sfx"></button>
@@ -198,9 +210,9 @@ function size(){
   F=Math.min(H*.9,W*.85);
 }
 addEventListener('resize',size);size();
-let jet=0,ghost=0,magnet=0;
+let jet=0,ghost=0,magnet=0,shieldActive=false,shieldUsed=false,jetUsed=false,magnetUsed=false;
 function reset(){
-  jet=ghost=magnet=0;
+  jet=ghost=magnet=0;shieldActive=false;shieldUsed=false;jetUsed=false;magnetUsed=false;
   z=h=vy=pts=boost=made=cx=tun=passed=runCoins=randTimer=lvl15Timer=0;air=span=boostPulse=lastThunder=0;wasT=false;fresh=false;bag=[];nextBoost=10+Math.random()*6|0;x=0;
   curDiff=mode==='Story'?LEVELS[lvl][1]:POOL[Math.random()*POOL.length|0];
   won=false;bossHP=10;bossHint=2;bossDeathTimer=0;bossSparks=[];bossDefeatedAnimDone=false;
@@ -241,9 +253,11 @@ function renderMenu(){
     stBtn.onclick=()=>{stBtn.blur();renderStory();show('story')};
     const shBtn=document.createElement('button');shBtn.textContent='Shop';
     shBtn.onclick=()=>{shBtn.blur();renderShop();show('shop')};
+    const howBtn=document.createElement('button');howBtn.textContent='How to play';
+    howBtn.onclick=()=>{howBtn.blur();show('howto')};
     const backBtn=document.createElement('button');backBtn.textContent='Back';backBtn.className='btn-back';
     backBtn.onclick=()=>{backBtn.blur();menuView='main';renderMenu()};
-    col.append(endBtn,stBtn,shBtn,backBtn);
+    col.append(endBtn,stBtn,shBtn,howBtn,backBtn);
     panel.append(sub,col);
     menu.append(panel);
   }else if(menuView==='endless'){
@@ -273,6 +287,7 @@ function hasOverlayOpen(){
   return warn.style.display==='flex'||
     document.getElementById('settings').style.display==='flex'||
     document.getElementById('shop').style.display==='flex'||
+    document.getElementById('howto').style.display==='flex'||
     document.getElementById('story').style.display==='flex'||
     document.getElementById('achievements').style.display==='flex';
 }
@@ -665,8 +680,8 @@ function update(dt){
   if(ghost||jet){
     if(hit&&!h)x=mid(p);
     hit=false;
-  }else if(hit&&opt.shield>0){
-    opt.shield--;saveOpt();hit=false;ghost=2;x=mid(p);h=vy=0;fx('jump');
+  }else if(hit&&shieldActive){
+    shieldActive=false;hit=false;ghost=2;x=mid(p);h=vy=0;fx('jump');jetBtn();
   }
   if(hit){
     state='over';overAt=performance.now();touch=0;fx('die');show('over');
@@ -1405,8 +1420,8 @@ function draw(){
       for(const m of[-1,1])poly('#ff7a00',[[bx+m*r*.8-r*.2,by+r*.5],[bx+m*r*.8+r*.2,by+r*.5],[bx+m*r*.8,by+r*.5+f]]);
       for(const m of[-1,1])poly('#9aa3b5',[[bx+m*r*.65,by-r*.5],[bx+m*r*1.05,by-r*.5],[bx+m*r*1.05,by+r*.55],[bx+m*r*.65,by+r*.55]]);
     }
-    if(ghost||(state==='play'&&opt.shield>0)){
-      g.globalAlpha=ghost?.9:.45;g.strokeStyle='#7de8ff';g.lineWidth=ghost?5:2;
+    if(ghost||(state==='play'&&shieldActive)){
+      g.globalAlpha=ghost?.9:.65;g.strokeStyle='#7de8ff';g.lineWidth=ghost?5:3;
       g.beginPath();g.arc(bx,by,r*1.3,0,7);g.stroke();g.globalAlpha=1;
     }
   }
@@ -1427,7 +1442,7 @@ function draw(){
   if(state!=='over'){
     text(pts+(pts===1?' point':' points'),H*.09+10,u*1.6);
     if(boost)text('Speed boost',H*.21+10,u,'#7dffb0');
-    if(opt.shield>0||jet)text((opt.shield>0?'Shields: '+opt.shield+' ':'')+(jet?'Jetpack '+Math.ceil(jet)+'s':''),H*.26+10,u*.8);
+    if(jet)text('Jetpack '+Math.ceil(jet)+'s',H*.26+10,u*.8);
     const sec=secs.filter(s=>s.a<z+36).pop();
     const label=sec?(mode==='Random'?sec.name+' [?]':sec.name):'';
     if(label)text(label,H*.15+10,u);
@@ -1497,6 +1512,7 @@ function show(name){
   $('congrats').style.display=name==='congrats'?'flex':'none';
   $('settings').style.display=name==='settings'?'flex':'none';
   $('shop').style.display=name==='shop'?'flex':'none';
+  $('howto').style.display=name==='howto'?'flex':'none';
   $('story').style.display=name==='story'?'flex':'none';
   $('achievements').style.display=name==='achievements'?'flex':'none';
   if(name==='over'){
@@ -1511,21 +1527,33 @@ function show(name){
   if(name!=='play'){$('mleft').classList.remove('active');$('mright').classList.remove('active')}
 }
 function jetBtn(){
-  for(const[el,n,label]of[['jbtn',opt.jet,'Press J: Jetpack '],['mbtn',opt.coinsOn?opt.magnet:0,'Press M: Magnet ']]){
-    const left=el==='mbtn'?Math.ceil(magnet):0;
-    $(el).style.display=state==='play'&&(n>0||left)?'block':'none';
-    $(el).textContent=left?'Magnet '+left+'s':label+'('+n+')';
-  }
+  const allow=state==='play'&&mode!=='Story';
+  const jEl=$('jbtn');
+  jEl.style.display=allow&&(jet>0||(!jetUsed&&opt.jet>0))?'block':'none';
+  jEl.textContent=jet>0?'Jetpack '+Math.ceil(jet)+'s':'Press J: Jetpack ('+opt.jet+')';
+  const mEl=$('mbtn');
+  const mLeft=Math.ceil(magnet);
+  mEl.style.display=allow&&opt.coinsOn&&(mLeft>0||(!magnetUsed&&opt.magnet>0))?'block':'none';
+  mEl.textContent=mLeft?'Magnet '+mLeft+'s':'Press M: Magnet ('+opt.magnet+')';
+  const sEl=$('sbtn');
+  sEl.style.display=allow&&(shieldActive||(!shieldUsed&&opt.shield>0))?'block':'none';
+  sEl.textContent=shieldActive?'Shield ACTIVE':'Press S: Shield ('+opt.shield+')';
 }
+function useShield(){
+  if(state!=='play'||mode==='Story'||shieldActive||shieldUsed||!(opt.shield>0))return;
+  opt.shield--;shieldActive=true;shieldUsed=true;saveOpt();fx('jump');jetBtn();
+}
+$('sbtn').onclick=e=>{e.target.blur();useShield()};
+addEventListener('keydown',e=>{if(e.code==='KeyS')useShield()});
 function useMagnet(){
-  if(state!=='play'||magnet||!opt.coinsOn||!(opt.magnet>0))return;
-  opt.magnet--;magnet=30;saveOpt();fx('coin');jetBtn();
+  if(state!=='play'||mode==='Story'||magnet||magnetUsed||!opt.coinsOn||!(opt.magnet>0))return;
+  opt.magnet--;magnet=30;magnetUsed=true;saveOpt();fx('coin');jetBtn();
 }
 $('mbtn').onclick=e=>{e.target.blur();useMagnet()};
 addEventListener('keydown',e=>{if(e.code==='KeyM')useMagnet()});
 function useJet(){
-  if(state!=='play'||jet||!(opt.jet>0))return;
-  opt.jet--;jet=4;saveOpt();fx('tunnel');jetBtn();
+  if(state!=='play'||mode==='Story'||jet||jetUsed||!(opt.jet>0))return;
+  opt.jet--;jet=4;jetUsed=true;saveOpt();fx('tunnel');jetBtn();
 }
 $('jbtn').onclick=e=>{e.target.blur();useJet()};
 addEventListener('keydown',e=>{if(e.code==='KeyJ')useJet()});
@@ -1558,6 +1586,7 @@ $('next').onclick=e=>{
   if(lvl+1<=maxUnlocked){lvl++;overAt=-1e4;start('Story')}
 };
 $('shback').onclick=e=>{e.target.blur();show('start')};
+$('htback').onclick=e=>{e.target.blur();show('start')};
 $('again').onclick=e=>{e.target.blur();start()};
 $('mus').onclick=$('smus').onclick=()=>{opt.mus=!opt.mus;settings()};
 $('sfx').onclick=$('ssfx').onclick=()=>{opt.sfx=!opt.sfx;settings()};
