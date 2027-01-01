@@ -1160,16 +1160,15 @@ function draw(){
     if(p===1||p===3){
       g.fillStyle=p===1?'#040c2e':'#e8eef8';
       g.fillRect(0,0,W,hz);
-    }
-    if(p===1){
-      const t=performance.now()/1000;
-      for(let i=0;i<14;i++){
-        const cx2=((i*167+t*(14+i%4*5)*(i&1?1:-1))%(W+120)+W+120)%(W+120)-60;
-        const cy2=hz*(.16+((i*.37)%1)*.66)+Math.sin(t*1.8+i)*6;
-        const arm=9+(i%3)*3,stem=arm*2.6,lw=Math.max(2,arm*.34);
-        g.fillStyle='rgba(90,165,255,.32)';
+      // Static crosses: upright blue in the dark blue phase (p===1), upside-down black in the white phase (p===3)
+      g.fillStyle=p===1?'rgba(90,165,255,.32)':'#000';
+      const layout=[[0.06,0.34,11],[0.17,0.52,14],[0.28,0.68,16],[0.39,0.42,10],[0.50,0.58,13],[0.61,0.32,16],[0.72,0.52,11],[0.83,0.68,13],[0.94,0.44,15]];
+      for(const[fx,fy,arm]of layout){
+        const cx2=fx*W,cy2=fy*hz;
+        const stem=arm*2.6,lw=Math.max(2,arm*.34);
         g.fillRect(cx2-lw/2,cy2-stem*.45,lw,stem);
-        g.fillRect(cx2-arm/2,cy2-stem*.15,arm,lw);
+        const barY=p===1?cy2-stem*.15:cy2+stem*.15;
+        g.fillRect(cx2-arm/2,barY,arm,lw);
       }
     }
   }else if(em==='Hard'&&!boss())devil(sx,hz,sr);
