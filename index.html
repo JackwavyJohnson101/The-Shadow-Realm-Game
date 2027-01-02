@@ -131,7 +131,7 @@ const picksDiff=()=>mode==='Random'||mode==='Story';
 const dark=()=>mode==='Hard'||mode==='Realm2'||(picksDiff()&&curDiff!=='Classic'&&curDiff!=='Desert');
 const effMode=()=>picksDiff()?curDiff:mode;
 LABEL.Story='Story';
-const MODES={Classic:{speed:16,acc:.5,wide:1,rope:1,freq:.12,react:18},Desert:{speed:23,acc:.9,wide:1.12,rope:1.3,freq:.17,react:20},Hard:{speed:33,acc:1.6,wide:1.25,rope:1.62,freq:.28,react:22},Realm2:{speed:44,acc:2.3,wide:1.28,rope:1.66,freq:.28,react:30}};
+const MODES={Classic:{speed:16,acc:.5,wide:1,rope:1,freq:.12,react:18},Desert:{speed:23,acc:.9,wide:1.12,rope:1.3,freq:.17,react:20},Hard:{speed:35,acc:1.75,wide:1.25,rope:1.65,freq:.31,react:21},Realm2:{speed:44,acc:2.3,wide:1.28,rope:1.66,freq:.28,react:30}};
 function pal2(){
   const p=phase(),h=performance.now()/8%360,c=(a,l)=>`hsl(${(h+a)%360},100%,${l}%)`;
   if(p===2)return{sky:'#000',floor:'#000',orb:'#000',t1:c(0,20+8*Math.sin(h/9)),t2:c(60,12),e1:c(120,55),e2:c(240,55)};
@@ -144,7 +144,7 @@ const PAL={Desert:{sky:'#f2a65a',floor:'#d99a52',orb:'#fff1b0',t1:'#a8672f',t2:'
 // extra objects added to each section in Hard
 const EXTRA={'Serpent':[[B,1.8,38,0,1.4],[B,-1.8,102,0,1.4],[B,1.8,170,0,1.4]],'Zigzag':[[B,2.8,17,0,1.2],[B,-2.8,35,0,1.2],[S,0,55]],'Gates':[[B,1,17,0,1.2],[B,-1,35,0,1.2]],'Staircase':[[B,2.8,15,0,1.4],[B,-2.8,42,0,1.4],[S,0,54]],'Funnel':[[B,-2.8,48,0,1.6],[B,2.8,48,0,1.6]],'Sweepers':[[S,0,24],[S,0,52]],'Triple jump':[[B,2.8,22,0,1.4],[B,-2.8,50,0,1.4]]};
 // Shadow Realm II only
-const REALM={'Serpent':[[S,0,82],[B,0,120,0,1.4]],'Funnel':[[S,0,26]],'Staircase':[[B,-2.8,31,0,1.6]],'Sweepers':[[B,-2.8,17,0,1.6],[B,2.8,45,0,1.6]],'Triple jump':[[S,0,78]]};
+const REALM={'Serpent':[[S,0,82],[B,0,126,0,1.4]],'Funnel':[[S,0,26]],'Staircase':[[B,-2.8,31,0,1.6]],'Sweepers':[[B,-2.8,17,0,1.6],[B,2.8,45,0,1.6]],'Triple jump':[[S,0,78]]};
 // extra walls during the Realm II white phase
 const WHITE={'Zigzag':[[B,2.6,55,0,1.4]],'Gates':[[B,0,55,0,1.4]],'Staircase':[[B,0,52,0,1.6]],'Funnel':[[B,-2.8,26,0,1.6]],'Sweepers':[[S,0,56]],'Triple jump':[[B,-2,20,0,1.4],[B,2,48,0,1.4]]};
 // Level 15 (0-indexed lvl === 14) starts on phase 0 (blue on black) and cycles 0 -> 1 -> 2 -> 3 -> 0 every 4s
@@ -189,7 +189,7 @@ const PORTRAIT_GLOW={
   coolboigd:'250,204,21'
 };
 const chunk=p=>secs.find(s=>p>=s.a&&p<s.b);
-const mid=p=>{const s=chunk(p);if(!s)return secs.length&&p>=secs[0].a?cx:secs[0]?secs[0].c:0;const u=(p-s.a)/(s.b-s.a);return s.c+s.bend*u*u*(3-2*u)+(s.wave||0)*Math.sin(3*Math.PI*u)*Math.sin(Math.PI*u)**2};
+const mid=p=>{const s=chunk(p);if(!s)return secs.length&&p>=secs[0].a?cx:secs[0]?secs[0].c:0;const u=(p-s.a)/(s.b-s.a);return s.c+s.bend*u*u*(3-2*u)+(s.wave||0)*Math.sin((s.waveFreq||3)*Math.PI*u)*Math.sin(Math.PI*u)**2};
 const hw=p=>{
   const s=chunk(p);if(!s||!s.w)return 4;
   const d=(p-s.a)/s.k;
@@ -517,13 +517,17 @@ function renderAchievements(){
 }
 function pick(){
   if(mode==='Story'){
-    if(boss()){if(made%2===0){if(!bag.length)bag=SECTIONS.map(n=>[Math.random(),n]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);return bag.pop()}return'Arena'}
+    if(boss())return'Arena';
     const list=LEVELS[lvl][2].split(' ');
     if(made>=list.length)return'Finish';
     if(made&&made%5===0&&tun!==made){tun=made;return'Speed tunnel'}
     return list[made].replace('_',' ');
   }
-  if(made&&made===nextBoost){nextBoost+=10+Math.random()*6|0;return'Booster'}
+  if(made&&made===nextBoost){
+    if(made%5===0&&tun!==made){tun=made;return'Speed tunnel'}
+    nextBoost+=10+Math.random()*6|0;
+    return'Booster';
+  }
   if(made&&made%5===0&&tun!==made){tun=made;return'Speed tunnel'}
   if(!bag.length)bag=SECTIONS.map(n=>[Math.random(),n]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
   return bag.pop();
@@ -537,13 +541,19 @@ function spawn(){
   if(name==='Speed tunnel')for(let d=4;d<t.len-30;d+=7)items.push({z:nextZ+d*k,type:'ring',o:0,eff:em});
   if(!secs.length)cx=0;
   const bend=(t.bend||0)&&-Math.sign(cx||flip)*Math.abs(t.bend);
-  secs.push({a:nextZ,b:nextZ+t.len*k,k,c:cx,bend,w:t.w,wave:t.wave?t.wave*flip*(em==='Realm2'?1.2:em==='Hard'?1.25:1):0,name,done:extra,eff:em});
+  const waveMul=em==='Realm2'?1.15:em==='Hard'?1.35:em==='Desert'?1.3:1.0;
+  const waveFreq=em==='Realm2'?3:em==='Hard'?3:em==='Desert'?4:3;
+  secs.push({a:nextZ,b:nextZ+t.len*k,k,c:cx,bend,w:t.w,wave:t.wave?t.wave*flip*waveMul:0,waveFreq,name,done:extra,eff:em});
   cx+=bend;
   // Cap obstacle widths to track half-width so out-of-bounds/invisible hits cannot happen
   const maxW=4.2*MODES[em].wide;
   for(const[type,x,d,rot=0,w=1.4]of isDark?t.o.concat((em==='Realm2'||boss())&&name==='Gates'?[]:EXTRA[name]||[]).concat((em==='Realm2'||boss())&&REALM[name]||[]).concat((white||boss())&&WHITE[name]||[]):em==='Desert'?t.o.concat((EXTRA[name]||[]).slice(0,1)):t.o){
     const z0=nextZ+d*k;
-    if(type===J)items.push({z:z0,o:x*flip,type:'ramp',eff:em},{z:z0+5,o:0,type:'gap',eff:em});
+    if(type===J){
+      // Make jump pads smaller on Hard (The Shadow Realm) and Realm2 (Shadow Realm II)
+      const padHalf=em==='Realm2'?0.88:em==='Hard'?1.02:1.3;
+      items.push({z:z0,o:x*flip,type:'ramp',w:padHalf*2,eff:em},{z:z0+5,o:0,type:'gap',eff:em});
+    }
     else items.push({z:z0,o:x*flip,type,r:rot*flip*Math.PI/180,w:Math.min(maxW,w*MODES[em].wide),m:items.length%2?-1:1,f:fresh,eff:em});
   }
   if(name==='Tightrope')bridges.push({a:nextZ+14*k,b:nextZ+50*k});
@@ -637,7 +647,7 @@ function update(dt){
   wasT=inT;
   if(sec&&sec.name==='Speed tunnel'){boost=Math.max(boost,.6);x=Math.max(mid(z+6)-3.4,Math.min(mid(z+6)+3.4,x))}
   boost=Math.max(0,boost-dt);
-  const v=speed*(boost?1.4:1);
+  const v=speed*(boost?1.28:1);
   z+=v*dt;roll+=v*dt;
   const dir=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0)||touch;
   x+=dir*11*dt;
@@ -660,18 +670,21 @@ function update(dt){
   let hit=!h&&Math.abs(x-mid(p))>hw(p);
   for(const t of items){
     const near=Math.abs(t.z-p)<1,dx=Math.abs(at(t)-x);
-    if(t.type==='ramp'){if(near&&!vy&&!jet&&dx<1.6){fx('jump');vy=1;air=0;span=Math.max(16,speed*.5)}}
-    else if(t.type==='gap'){if(!h&&!boost&&p>t.z&&p<t.z+5)hit=true}
+    if(t.type==='ramp'){
+      const padHalf=(t.w||2.6)/2;
+      if(near&&!vy&&!jet&&dx<padHalf+0.3){fx('jump');vy=1;air=0;span=Math.max(16,speed*.5)}
+    }
+    else if(t.type==='gap'){if(!h&&p>t.z&&p<t.z+5)hit=true}
     else if(t.type==='orb'){if(near&&h<1.5&&dx<1.5){t.z=-99;bossHP--;fx(bossHP===5?'laugh':'coin')}}
     else if(t.type==='laser'){
       const active=(t.z-p<26&&t.z-p>-2)&&(t.age||0)>0.55;
-      if(active&&Math.abs(mid(p)+t.o-x)<1.05){if(!boost)hit=true}
+      if(active&&Math.abs(mid(p)+t.o-x)<1.05){hit=true}
     }
     else if(t.type==='boost'){if(near&&!h&&dx<1.6){boost=3;boostPulse=.45;fx('boost')}}
     else if(t.type==='coin'){if(opt.coinsOn&&near&&(magnet||(h<1.8&&dx<1.45))){t.z=-99;pts++;if(canEarnStoryCoins()){runCoins++;opt.coins++;saveOpt()}fx('coin')}}
     else if(h<1){
       const ex=x-at(t),ez=p-t.z,cr=Math.cos(t.r),sr=Math.sin(t.r);
-      if(Math.abs(ex*cr+ez*sr)<t.w/2+.5&&Math.abs(ez*cr-ex*sr)<1){if(boost)t.z=-99;else hit=true}
+      if(Math.abs(ex*cr+ez*sr)<t.w/2+.5&&Math.abs(ez*cr-ex*sr)<1){hit=true}
     }
   }
   for(const s of secs)if(!hit&&!s.done&&p>s.b){s.done=true;pts++}
@@ -1379,8 +1392,9 @@ function draw(){
       continue;
     }
     if(t.type==='ramp'){
-      poly(mode==='Random'?'#fff':ink()?'#fff':'#ffd23f',[pr(w-1.3,d),pr(w+1.3,d),pr(w+1.3,d+2,.9),pr(w-1.3,d+2,.9)]);
-      poly(mode==='Random'?'#000':ink()?'#000':'#ff3ea5',[pr(w-.6,d+.4,.18),pr(w,d+1.5,.68),pr(w+.6,d+.4,.18)]);
+      const padHalf=(t.w||2.6)/2;
+      poly(mode==='Random'?'#fff':ink()?'#fff':'#ffd23f',[pr(w-padHalf,d),pr(w+padHalf,d),pr(w+padHalf,d+2,.9),pr(w-padHalf,d+2,.9)]);
+      poly(mode==='Random'?'#000':ink()?'#000':'#ff3ea5',[pr(w-padHalf*.46,d+.4,.18),pr(w,d+1.5,.68),pr(w+padHalf*.46,d+.4,.18)]);
       continue;
     }
     const ex=Math.cos(t.r)*t.w/2,ez=Math.sin(t.r)*t.w/2,l=d-ez,m=d+ez;
