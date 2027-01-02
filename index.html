@@ -183,9 +183,10 @@ const SKINS=[
   {id:'specta',name:'Specta',cost:165,c1:'#ffffff',c2:'#111111',rim:'#e5e7eb',swatch:'radial-gradient(circle at 50% 50%, #262626 0%, #000 100%)'},
   {id:'lasonkar',name:'LaSONkar',cost:350,c1:'#4ade80',c2:'#15803d',rim:'#38bdf8',swatch:'radial-gradient(circle at 50% 50%, #4ade80 0%, #15803d 65%, #052e16 100%)'},
   {id:'xenon',name:'Xenon',cost:155,c1:'#a3a3a3',c2:'#262626',rim:'#737373',swatch:'radial-gradient(circle at 50% 50%, #525252 0%, #171717 70%, #0a0a0a 100%)'},
-  {id:'lasokar',name:'Lasokar',cost:180,c1:'#4ade80',c2:'#00ff66',rim:'#22d3ee',swatch:'radial-gradient(circle at 50% 50%, #4ade80 0%, #059669 65%, #064e3b 100%)'}
+  {id:'lasokar',name:'Lasokar',cost:180,c1:'#4ade80',c2:'#00ff66',rim:'#22d3ee',swatch:'radial-gradient(circle at 50% 50%, #4ade80 0%, #059669 65%, #064e3b 100%)'},
+  {id:'helloguy',name:'helloguy',cost:175,c1:'#ffffff',c2:'#111111',rim:'#e5e7eb',swatch:'radial-gradient(circle at 50% 45%, #ffffff 0%, #d4d4d8 58%, #18181b 100%)'}
 ];
-const PORTRAIT_SKINS=new Set(['jackwavy','alessa','saucydasher','persona','tarsi','mtgmd','shadowlands','coolboigd','supbromepro','lancerstuff','deckofspades','alxray','specta','lasonkar','xenon','lasokar']);
+const PORTRAIT_SKINS=new Set(['jackwavy','alessa','saucydasher','persona','tarsi','mtgmd','shadowlands','coolboigd','supbromepro','lancerstuff','deckofspades','alxray','specta','lasonkar','xenon','lasokar','helloguy']);
 const PORTRAIT_GLOW={
   jackwavy:'255,18,40',
   alessa:'255,207,112',
@@ -202,7 +203,8 @@ const PORTRAIT_GLOW={
   specta:'255,255,255',
   lasonkar:'74,222,128',
   xenon:'163,163,163',
-  lasokar:'34,211,238'
+  lasokar:'34,211,238',
+  helloguy:'255,255,255'
 };
 const chunk=p=>secs.find(s=>p>=s.a&&p<s.b);
 const mid=p=>{const s=chunk(p);if(!s)return secs.length&&p>=secs[0].a?cx:secs[0]?secs[0].c:0;const u=(p-s.a)/(s.b-s.a);return s.c+s.bend*u*u*(3-2*u)+(s.wave||0)*Math.sin((s.waveFreq||3)*Math.PI*u)*Math.sin(Math.PI*u)**2};
@@ -366,7 +368,7 @@ function renderShop(){
   const grid=$('shop-grid');grid.innerHTML='';
   const head=t=>{const e=document.createElement('p');e.textContent=t;e.style.cssText='grid-column:1/-1;margin:4px 0';grid.append(e)};
   head('Power-ups');
-  for(const[id,name,cost,info]of[['shield','Shield',200,'Saves you from one crash'],['jet','Jetpack',150,'4 seconds of flight. Press J'],['magnet','Coin magnet',100,'Pulls in coins for 30 seconds. Press M']]){
+  for(const[id,name,cost,info]of[['shield','Shield',120,'Saves you from one crash'],['jet','Jetpack',150,'4 seconds of flight. Press J'],['magnet','Coin magnet',100,'Pulls in coins for 30 seconds. Press M']]){
     const card=document.createElement('div');card.className='skin-card';
     for(const t of[name,info,'You have '+opt[id]]){const e=document.createElement('div');e.textContent=t;card.append(e)}
     const b=document.createElement('button');b.textContent='Buy '+cost;b.disabled=opt.coins<cost;
@@ -533,7 +535,16 @@ function renderAchievements(){
 }
 function pick(){
   if(mode==='Story'){
-    if(boss())return'Arena';
+    if(boss()){
+      if(made%2===0){
+        const phase1Maps=['Gates','Staircase','Funnel','Sweepers','Serpent'];
+        const phase2Maps=['Funnel','Sweepers','Serpent','Gates'];
+        const pool=bossHP<=5?phase2Maps:phase1Maps;
+        if(!bag.length)bag=[...pool].reverse();
+        return bag.pop();
+      }
+      return'Arena';
+    }
     const list=LEVELS[lvl][2].split(' ');
     if(made>=list.length)return'Finish';
     const next=list[made].replace('_',' ');
@@ -558,7 +569,7 @@ function pick(){
 function spawn(){
   if(mode==='Random')curDiff=POOL[Math.random()*POOL.length|0];
   const em=effMode(),isDark=em==='Hard'||em==='Realm2';
-  const name=pick(),t=T[name],white=em==='Realm2'&&(mode==='Story'&&lvl===14?phase()===3:Math.floor(made/5)%4===3),k=Math.max(1,speed/(MODES[em].react*(white||boss()?1.2:1))),flip=Math.random()<.5?-1:1;
+  const name=pick(),t=T[name],white=em==='Realm2'&&(mode==='Story'&&lvl===14?phase()===3:Math.floor(made/5)%4===3),k=Math.max(1,speed/(MODES[em].react*(white||boss()?1.2:1))),flip=mode==='Story'?1:(Math.random()<.5?-1:1);
   const extra=name==='Booster'||name==='Speed tunnel'||name==='Finish';
   if(!extra)made++;
   if(name==='Speed tunnel')for(let d=4;d<t.len-30;d+=7)items.push({z:nextZ+d*k,type:'ring',o:0,eff:em});
@@ -615,15 +626,15 @@ function spawn(){
       }
     }
   }
-  if(opt.coinsOn&&!extra&&!boss()&&Math.random()<.92){
+  if(opt.coinsOn&&!extra&&!boss()&&(mode==='Story'||Math.random()<.92)){
     const obs=items.filter(it=>it.z>=nextZ&&it.z<nextZ+t.len*k&&(it.type==='block'||it.type==='gap'));
-    const count=3+(Math.random()*2|0);
+    const count=mode==='Story'?3:3+(Math.random()*2|0);
     for(let i=0;i<count;i++){
       const cz=nextZ+(8+i*((t.len-14)/count))*k;
       const lanes=name==='Tightrope'?[0]:[-2.2,0,2.2];
       // Pick a lane that isn't blocked by a nearby wall or gap
       const safe=lanes.filter(lx=>!obs.some(it=>Math.abs(it.z-cz)<5&&(it.type==='gap'||Math.abs(it.o-lx)<it.w/2+1.1)));
-      const pickLane=safe.length?safe[Math.random()*safe.length|0]:0;
+      const pickLane=safe.length?(mode==='Story'?safe[i%safe.length]:safe[Math.random()*safe.length|0]):0;
       items.push({z:cz,o:pickLane,type:'coin',r:0,w:1,eff:em});
     }
   }
@@ -1071,6 +1082,35 @@ function portraitBall(ctx,id,bx,by,r,spinAngle=0){
     ctx.fillStyle='#000';
     ctx.beginPath();ctx.arc(cx0-r*.2,by-r*.02,r*.06,0,7);ctx.arc(cx0+r*.3,by-r*.04,r*.06,0,7);ctx.fill();
     ctx.fillStyle='#052e16';ctx.beginPath();ctx.ellipse(cx0+r*.04,by+r*.28,r*.18,r*.12,0,0,7);ctx.fill();
+  }else if(id==='helloguy'){
+    const bg=ctx.createLinearGradient(bx,by-r,bx,by+r);
+    bg.addColorStop(0,'#ffffff');bg.addColorStop(.62,'#f4f4f5');bg.addColorStop(.82,'#71717a');bg.addColorStop(1,'#09090b');
+    ctx.fillStyle=bg;ctx.fillRect(bx-r,by-r,r*2,r*2);
+    const fx=bx+sway*.2;
+    // Angry thick slanted eyebrows
+    ctx.strokeStyle='#000';ctx.lineWidth=Math.max(2,r*.12);ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(fx-r*.66,by-r*.52);ctx.lineTo(fx-r*.16,by-r*.34);
+    ctx.moveTo(fx+r*.66,by-r*.52);ctx.lineTo(fx+r*.16,by-r*.34);
+    ctx.stroke();
+    // Big angry black eyes with glossy highlights
+    ctx.fillStyle='#000';
+    ctx.beginPath();ctx.roundRect(fx-r*.58,by-r*.36,r*.38,r*.34,r*.06);ctx.fill();
+    ctx.beginPath();ctx.roundRect(fx+r*.2,by-r*.36,r*.38,r*.34,r*.06);ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(fx-r*.45,by-r*.23,r*.09,0,7);ctx.arc(fx-r*.34,by-r*.12,r*.05,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(fx+r*.33,by-r*.23,r*.09,0,7);ctx.arc(fx+r*.44,by-r*.12,r*.05,0,7);ctx.fill();
+    // Open screaming/angry mouth with upper and lower square teeth
+    ctx.fillStyle='#000';
+    ctx.beginPath();ctx.roundRect(fx-r*.38,by+r*.06,r*.76,r*.58,r*.12);ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.fillRect(fx-r*.24,by+r*.1,r*.16,r*.14);
+    ctx.fillRect(fx+r*.08,by+r*.1,r*.16,r*.14);
+    ctx.fillRect(fx-r*.22,by+r*.44,r*.15,r*.14);
+    ctx.fillRect(fx+r*.07,by+r*.44,r*.15,r*.14);
+    // Bold outer border
+    ctx.strokeStyle='#000';ctx.lineWidth=Math.max(2,r*.11);
+    ctx.beginPath();ctx.arc(bx,by,r*.94,0,7);ctx.stroke();
   }
 
   const shade=ctx.createRadialGradient(bx-r*.28,by-r*.32,r*.1,bx,by,r);
@@ -1080,7 +1120,7 @@ function portraitBall(ctx,id,bx,by,r,spinAngle=0){
   ctx.fillStyle=shade;ctx.beginPath();ctx.arc(bx,by,r,0,7);ctx.fill();
   ctx.restore();
 
-  const rimCols={jackwavy:'#ff243a',alessa:'#ffe29f',saucydasher:'#22d3ee',persona:'#ffd23f',tarsi:'#e879f9',mtgmd:'#38bdf8',shadowlands:'#ff8c33',coolboigd:'#facc15',supbromepro:'#7289da',lancerstuff:'#60a5fa',deckofspades:'#60a5fa',alxray:'#fbbf24',specta:'#e5e7eb',lasonkar:'#38bdf8',xenon:'#737373',lasokar:'#22d3ee'};
+  const rimCols={jackwavy:'#ff243a',alessa:'#ffe29f',saucydasher:'#22d3ee',persona:'#ffd23f',tarsi:'#e879f9',mtgmd:'#38bdf8',shadowlands:'#ff8c33',coolboigd:'#facc15',supbromepro:'#7289da',lancerstuff:'#60a5fa',deckofspades:'#60a5fa',alxray:'#fbbf24',specta:'#e5e7eb',lasonkar:'#38bdf8',xenon:'#737373',lasokar:'#22d3ee',helloguy:'#e5e7eb'};
   ctx.strokeStyle=rimCols[id]||'#fff';
   ctx.lineWidth=Math.max(1.2,r*.085);
   ctx.beginPath();ctx.arc(bx,by,r,0,7);ctx.stroke();
